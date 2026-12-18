@@ -5,7 +5,7 @@ Remove Windows 10 and 11 bloat **safely**: preinstalled junk apps, telemetry, ad
 - **Nothing changes until you press Apply.** Nothing is selected by default.
 - **Undo for everything.** Before it changes a setting, it saves the original value. Undo puts back exactly what was there before.
 - **Shows before it acts.** Every item shows its current state on your PC (Applied / Not applied / Installed / Not installed).
-- **Restore point first.** A System Restore point is created before every Apply.
+- **Restore point first.** A System Restore point is created before every Apply. If System Restore is off, it is turned on for the system drive and left on, and the log says so.
 - **Plain, readable PowerShell.** No .exe and no downloads in the background. Read every line before you run it.
 - **Windows Update control.** Stop automatic updates, or block them completely. These are opt-in, under *Advanced*.
 

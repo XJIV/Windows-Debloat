@@ -6,7 +6,7 @@
 # Windows PowerShell 5.1 compatible. Keep this file ASCII only.
 # =============================================================================
 
-$script:DebloatVersion  = '1.0.1'
+$script:DebloatVersion  = '1.0.2'
 $script:DebloatDataDir  = Join-Path $env:ProgramData 'WindowsDebloat'
 $script:DebloatBackup   = Join-Path $script:DebloatDataDir 'backup.json'
 $script:DebloatLogDir   = Join-Path $script:DebloatDataDir 'logs'
@@ -626,6 +626,7 @@ function New-DebloatRestorePoint {
         } catch {
             Write-DebloatLog 'System Restore is off for the system drive. Turning it on to create a restore point...' -Level Warn
             Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction Stop
+            Write-DebloatLog "System Restore is now ON for $env:SystemDrive and stays on (turning it off would delete this restore point). You can turn it off later in 'Create a restore point'." -Level Warn
             Checkpoint-Computer -Description 'Before Windows Debloat' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop
         }
         return $true
