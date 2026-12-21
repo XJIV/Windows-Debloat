@@ -21,6 +21,8 @@ Remove Windows 10 and 11 bloat **safely**: preinstalled junk apps, telemetry, ad
 2. Double-click **`Run-Debloat.bat`**.
 3. Click **Yes** when Windows asks for administrator permission.
 
+Option 1 is the one we recommend. You get plain files you can read, check against `SHA256.txt` and run from your own disk. Some antivirus programs are wary of Option 2, because "download a script and run it straight from memory" (`irm ... | iex`) is also how malware gets onto PCs.
+
 ### Option 2: one command
 
 Open **Terminal (Admin)** or **Windows PowerShell (Admin)** (right-click the Start button) and run:
@@ -50,6 +52,26 @@ Before running it, you can open that link in your browser and read the whole scr
 4. Changed your mind? Tick the items and press **Undo selected**.
 
 **Save selection** / **Load selection** store your picks in a small JSON file, so you can use the same setup on every PC.
+
+---
+
+## Light vs HIGH
+
+The ZIP has two windows. Both run the **same tool**: the same items, the same engine, the same safety (nothing picked at the start, nothing changes until you press Apply, a restore point first, undo for everything).
+
+| | Light | HIGH |
+|---|---|---|
+| Start it with | `Run-Debloat.bat` | `Run-Debloat-HIGH.bat` |
+| Look | Plain dark window | "Radar Room": near-black screen, green phosphor text, a radar with one blip per item, a slowly moving background |
+| Command line (`-List`, `-Apply` ...) | Yes | No, use `Windows-Debloat.ps1` |
+| One-command install (`irm ... \| iex`) | Yes | No, ZIP only |
+
+HIGH notes:
+
+- **MOTION: LIVE / CALM / OFF** (top right) controls the moving background. It stops while the window is minimized. If Windows animations are turned off, it starts paused. On a PC without graphics acceleration (some remote desktops and virtual machines) it starts CALM. You can also start it with `Run-Debloat-HIGH.bat -Motion OFF`.
+- The background uses a little CPU while it moves. Pick OFF if your PC is slow or on battery.
+- **Just want to look?** `Run-Debloat-HIGH.bat -Preview` opens HIGH without administrator rights, with made-up item states and Apply / Undo turned off. It changes nothing.
+- The *Gaming* tab holds the same few Gaming items as Light (Game Bar recording, Xbox services). HIGH is not a game booster. FPS tweaks stay in [Game Booster](https://github.com/XJIV/Game-Booster).
 
 ---
 
@@ -112,17 +134,27 @@ This is a plain-text PowerShell script, not a packed .exe, so most antivirus pro
 Get-FileHash .\Windows-Debloat.ps1 -Algorithm SHA256
 ```
 
+**HIGH** is plain text too: `Windows-Debloat-HIGH.ps1`, `Run-Debloat-HIGH.bat` and the files in `src\`. It doesn't download anything, doesn't use encoded or hidden commands, doesn't touch Microsoft Defender settings, and the `.bat` only starts `powershell -NoProfile -ExecutionPolicy Bypass -File` on the local script. It still changes system settings when you press Apply, so a scanner can still flag it. `SHA256.txt` lists the hash of every HIGH file as well, so you can check them the same way:
+
+```powershell
+Get-FileHash .\Windows-Debloat-HIGH.ps1, .\Run-Debloat-HIGH.bat, .\src\*.ps1 -Algorithm SHA256
+```
+
+If your antivirus flags a file, you can send it to Microsoft for a check at the Microsoft Security Intelligence "Submit a file" page.
+
 ---
 
 ## For contributors
 
 ```
-Windows-Debloat.ps1   launcher: admin check, command line, opens the window
-src/Engine.ps1       check / apply / undo / backup logic
-src/Tweaks.ps1       every item, as data (start here to add or change items)
-src/Gui.ps1          the window (WPF)
-tests/               definition checks and engine tests (safe to run)
-build.ps1            makes dist/Windows-Debloat.ps1, the single file for releases
+Windows-Debloat.ps1       launcher: admin check, command line, opens the window
+Windows-Debloat-HIGH.ps1  launcher for the HIGH window (-Preview, -Motion)
+src/Engine.ps1            check / apply / undo / backup logic
+src/Tweaks.ps1            every item, as data (start here to add or change items)
+src/Gui.ps1               the Light window (WPF)
+src/GuiHigh.ps1           the HIGH window (WPF); reuses the helpers in Gui.ps1
+tests/                    definition, engine and HIGH window tests (safe to run)
+build.ps1                 makes dist/Windows-Debloat.ps1, the single file for releases
 ```
 
 - Adding an item usually means adding one entry to `src/Tweaks.ps1`. The engine works out check, apply and undo for registry values, services, scheduled tasks and apps.
@@ -132,7 +164,10 @@ build.ps1            makes dist/Windows-Debloat.ps1, the single file for release
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Definitions.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Engine.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-GuiHigh.ps1
 ```
+
+`tests\Render-HighScreenshots.ps1` opens HIGH in preview mode and saves pictures of it to `docs\screenshots\` (it needs a normal desktop session).
 
 ### Making a release
 
@@ -140,7 +175,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Engine.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Upload `dist/Windows-Debloat.ps1`, `dist/SHA256.txt` and a ZIP of the repo (with `Run-Debloat.bat`) to a new GitHub Release.
+Upload `dist/Windows-Debloat.ps1`, `dist/SHA256.txt` and a ZIP of the repo (with `Run-Debloat.bat` and `Run-Debloat-HIGH.bat`) to a new GitHub Release.
 
 ---
 

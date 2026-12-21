@@ -31,6 +31,11 @@ $target = Join-Path $dist 'Windows-Debloat.ps1'
 [IO.File]::WriteAllText($target, $out, (New-Object System.Text.UTF8Encoding($true)))
 
 $hash = (Get-FileHash $target -Algorithm SHA256).Hash
-Set-Content -Path (Join-Path $dist 'SHA256.txt') -Value "$hash  Windows-Debloat.ps1" -Encoding ASCII
+$lines = @("$hash  Windows-Debloat.ps1")
+# The ZIP's files, so people can check the HIGH window too (Get-FileHash).
+foreach ($f in 'Windows-Debloat-HIGH.ps1', 'Run-Debloat-HIGH.bat', 'Run-Debloat.bat', 'src\Engine.ps1', 'src\Tweaks.ps1', 'src\Gui.ps1', 'src\GuiHigh.ps1') {
+    $lines += "$((Get-FileHash (Join-Path $root $f) -Algorithm SHA256).Hash)  $f"
+}
+Set-Content -Path (Join-Path $dist 'SHA256.txt') -Value $lines -Encoding ASCII
 Write-Host "Built $target" -ForegroundColor Green
 Write-Host "SHA256 $hash"
