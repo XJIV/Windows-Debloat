@@ -150,7 +150,7 @@ function Get-DebloatHighMotionPlan {
         return @{ Run = $false; Speed = 0.0; Fps = 0 }
     }
     if ($Motion.Mode -eq 'CALM') { return @{ Run = $true; Speed = 0.5; Fps = 15 } }
-    return @{ Run = $true; Speed = 1.0; Fps = 30 }
+    return @{ Run = $true; Speed = 1.0; Fps = 24 }
 }
 
 # ---- preview: fake states, so the window can be looked at without reading or changing anything
@@ -561,7 +561,7 @@ function New-DebloatHighWindow {
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="12"/>
-          <ColumnDefinition Width="440"/>
+          <ColumnDefinition x:Name="RadarCol" Width="440"/>
         </Grid.ColumnDefinitions>
         <StackPanel Grid.Column="0">
           <HeaderedContentControl Header=":: STATUS ::" Style="{StaticResource Panel}" Padding="14,18,10,10">
@@ -612,7 +612,7 @@ function New-DebloatHighWindow {
                 <TextBlock Text="LIT = APPLIED  " FontSize="11" Foreground="#3A9E78"/>
                 <TextBlock Text="RED = UNKNOWN" FontSize="11" Foreground="#FF2A40"/>
               </StackPanel>
-              <TextBlock x:Name="RadarCaption" Text="SWEEP // RINGS: UPDATE (IN) .. APPS (OUT)" FontSize="11" Foreground="#3A9E78" VerticalAlignment="Center"/>
+              <TextBlock x:Name="RadarCaption" Text="RINGS: UPDATE (IN) .. APPS (OUT)" FontSize="11" Foreground="#3A9E78" VerticalAlignment="Center"/>
             </DockPanel>
           </Border>
         </Grid>
@@ -727,7 +727,7 @@ $script:DebloatHighNames = @(
     'Root', 'Backdrop', 'Panels', 'Overlay', 'ModeChip', 'ModeText', 'MotionButton', 'ChipApplied', 'ChipAppliedText',
     'StatNotApplied', 'StatPartial', 'ChipUnknown', 'ChipUnknownText', 'ChipSelected', 'ChipSelectedText', 'ChipAdvanced',
     'ChipAdvancedText', 'StatTotal', 'RadarPort', 'RadarCaption', 'TabBar', 'ItemsBox', 'ItemScroll', 'SafetyPanel',
-    'DetailBox', 'DetailTitle', 'DetailRows', 'DetailText', 'DetailWarn', 'SafetyBox'
+    'DetailBox', 'DetailTitle', 'DetailRows', 'DetailText', 'DetailWarn', 'SafetyBox', 'RadarCol'
 )
 
 function Get-DebloatHighBrush {
@@ -735,7 +735,8 @@ function Get-DebloatHighBrush {
     $key = "$Color|$Alpha"
     if ($script:GuiHigh -and $script:GuiHigh.Brushes.ContainsKey($key)) { return $script:GuiHigh.Brushes[$key] }
     $c = [System.Windows.Media.ColorConverter]::ConvertFromString($Color)
-    $c.A = [byte][Math]::Round([Math]::Max(0, [Math]::Min(1, $Alpha)) * 255)
+    # 1.0 / 0.0, not 1 / 0: with whole numbers PowerShell picks the integer Min/Max and rounds the alpha away.
+    $c.A = [byte][Math]::Round([Math]::Max(0.0, [Math]::Min(1.0, $Alpha)) * 255)
     $b = New-Object System.Windows.Media.SolidColorBrush $c
     $b.Freeze()
     if ($script:GuiHigh) { $script:GuiHigh.Brushes[$key] = $b }
@@ -758,21 +759,21 @@ function New-DebloatHighDotRow {
     # KEY ........ VALUE  (grey dots, value red when it needs attention)
     param([string]$Key, [string]$Value = '', [bool]$Alert = $false)
     $c = $script:DebloatHighColors
-    $g = New-Object System.Windows.Controls.Grid
+    $g = [System.Windows.Controls.Grid]::new()
     $g.Margin = '0,1,0,1'
     foreach ($w in 'Auto', '*', 'Auto') {
-        $cd = New-Object System.Windows.Controls.ColumnDefinition
+        $cd = [System.Windows.Controls.ColumnDefinition]::new()
         if ($w -eq '*') { $cd.Width = New-Object System.Windows.GridLength(1, 'Star') } else { $cd.Width = [System.Windows.GridLength]::Auto }
         $g.ColumnDefinitions.Add($cd)
     }
-    $k = New-Object System.Windows.Controls.TextBlock
+    $k = [System.Windows.Controls.TextBlock]::new()
     $k.Text = $Key
-    $d = New-Object System.Windows.Controls.TextBlock
+    $d = [System.Windows.Controls.TextBlock]::new()
     $d.Text = '.' * 120
     $d.Foreground = Get-DebloatHighBrush $c.Dots
     $d.Margin = '6,0,6,0'
     $d.ClipToBounds = $true
-    $v = New-Object System.Windows.Controls.TextBlock
+    $v = [System.Windows.Controls.TextBlock]::new()
     $v.Text = $Value
     $v.Foreground = Get-DebloatHighToneBrush $(if ($Alert) { 'Alert' } else { 'Good' })
     [System.Windows.Controls.Grid]::SetColumn($d, 1)
@@ -810,7 +811,7 @@ function Initialize-DebloatHighWindow {
         Specs    = New-Object System.Collections.Generic.List[object]
         Fps      = 0
         Sim      = 0.0
-        Speed    = 0.0
+        RootClock = $null
         Blips    = @{}
         Dial     = @{ X = -1; Y = -1; R = -1 }
     }
@@ -875,7 +876,7 @@ function Initialize-DebloatHighWindow {
     # ---- tabs -----------------------------------------------------------------------
     $tabs = @('All') + @($script:DebloatCategories) + @('Selected')
     foreach ($cat in $tabs) {
-        $rb = New-Object System.Windows.Controls.RadioButton
+        $rb = [System.Windows.Controls.RadioButton]::new()
         $rb.GroupName = 'DebloatHighTabs'
         $rb.Tag = $cat
         $rb.ToolTip = $cat
@@ -932,7 +933,7 @@ function Initialize-DebloatHighWindow {
     }
 
     # ---- queue pump: only runs while a background job is working ------------------------
-    $timer = New-Object System.Windows.Threading.DispatcherTimer
+    $timer = [System.Windows.Threading.DispatcherTimer]::new()
     $timer.Interval = [TimeSpan]::FromMilliseconds(120)
     $timer.Add_Tick({ Receive-DebloatHighEvents })
     $script:GuiHigh.Timer = $timer
@@ -945,7 +946,7 @@ function Initialize-DebloatHighWindow {
     $ui.MotionButton.Content = 'MOTION: ' + (Get-DebloatHighMotionLabel $script:GuiHigh.Motion)
 
     # ---- background ---------------------------------------------------------------------
-    $ui.Panels.CacheMode = New-Object System.Windows.Media.BitmapCache
+    $ui.Panels.CacheMode = [System.Windows.Media.BitmapCache]::new()
     Initialize-DebloatHighBackdrop
     $win.Add_LayoutUpdated({ Update-DebloatHighDialPlace })
     $ui.Root.Add_SizeChanged({
@@ -953,6 +954,13 @@ function Initialize-DebloatHighWindow {
         $u = $script:Gui.Ui
         if ($u.Root.ActualHeight -lt 800) { $u.SafetyBox.Visibility = 'Collapsed'; $u.LogList.Height = 66; $u.RadarPort.MinHeight = 210 }
         else { $u.SafetyBox.Visibility = 'Visible'; $u.LogList.Height = 104; $u.RadarPort.MinHeight = 256 }
+        # Narrow windows: a smaller radar for the status chips; the Windows name and the second
+        # 'n selected' (it is also in BANK 2) make room, so no text is cut off.
+        $narrow = $u.Root.ActualWidth -lt 1200
+        $u.RadarCol.Width = New-Object System.Windows.GridLength $(if ($narrow) { 390 } else { 440 })
+        $u.WindowsText.Visibility = $(if ($narrow) { 'Collapsed' } else { 'Visible' })
+        $u.SelectedText.Visibility = $(if ($narrow) { 'Collapsed' } else { 'Visible' })
+        $u.Progress.Width = $(if ($narrow) { 56 } else { 120 })
     })
     $win.Add_StateChanged({ Update-DebloatHighMotion })
     $win.Add_IsVisibleChanged({ Update-DebloatHighMotion })
@@ -985,7 +993,7 @@ function New-DebloatHighItemRow {
     param($Tweak)
     $c = $script:DebloatHighColors
     $t = $Tweak
-    $row = New-Object System.Windows.Controls.Border
+    $row = [System.Windows.Controls.Border]::new()
     $row.Background = [System.Windows.Media.Brushes]::Transparent
     $row.BorderBrush = [System.Windows.Media.Brushes]::Transparent
     $row.BorderThickness = '2,0,0,0'
@@ -994,29 +1002,29 @@ function New-DebloatHighItemRow {
     $row.Cursor = 'Hand'
     $row.Tag = $t.Id
 
-    $grid = New-Object System.Windows.Controls.Grid
+    $grid = [System.Windows.Controls.Grid]::new()
     foreach ($w in 26, 'Auto', '*', 92, 150) {
-        $cd = New-Object System.Windows.Controls.ColumnDefinition
+        $cd = [System.Windows.Controls.ColumnDefinition]::new()
         if ($w -eq '*') { $cd.Width = New-Object System.Windows.GridLength(1, 'Star') }
         elseif ($w -eq 'Auto') { $cd.Width = [System.Windows.GridLength]::Auto }
         else { $cd.Width = New-Object System.Windows.GridLength($w) }
         $grid.ColumnDefinitions.Add($cd)
     }
-    foreach ($i in 1..3) { $grid.RowDefinitions.Add((New-Object System.Windows.Controls.RowDefinition -Property @{ Height = [System.Windows.GridLength]::Auto })) }
+    foreach ($i in 1..3) { $grid.RowDefinitions.Add(([System.Windows.Controls.RowDefinition]@{ Height = [System.Windows.GridLength]::Auto })) }
 
-    $check = New-Object System.Windows.Controls.CheckBox
+    $check = [System.Windows.Controls.CheckBox]::new()
     $check.Tag = $t.Id
     $check.VerticalAlignment = 'Center'
 
     $model = ConvertTo-DebloatHighRow -Tweak $t -Status $null
-    $name = New-Object System.Windows.Controls.TextBlock
+    $name = [System.Windows.Controls.TextBlock]::new()
     $name.Text = $model.Key
     $name.FontWeight = 'Bold'
     $name.Foreground = Get-DebloatHighBrush $c.Text
     $name.VerticalAlignment = 'Center'
     [System.Windows.Controls.Grid]::SetColumn($name, 1)
 
-    $dots = New-Object System.Windows.Controls.TextBlock
+    $dots = [System.Windows.Controls.TextBlock]::new()
     $dots.Text = '.' * 160
     $dots.Foreground = Get-DebloatHighBrush $c.Dots
     $dots.Margin = '8,0,8,0'
@@ -1024,14 +1032,14 @@ function New-DebloatHighItemRow {
     $dots.VerticalAlignment = 'Center'
     [System.Windows.Controls.Grid]::SetColumn($dots, 2)
 
-    $risk = New-Object System.Windows.Controls.TextBlock
+    $risk = [System.Windows.Controls.TextBlock]::new()
     $risk.Text = $model.Risk
     $risk.Foreground = Get-DebloatHighToneBrush $model.RiskTone
     $risk.VerticalAlignment = 'Center'
     $risk.FontSize = 12
     [System.Windows.Controls.Grid]::SetColumn($risk, 3)
 
-    $status = New-Object System.Windows.Controls.TextBlock
+    $status = [System.Windows.Controls.TextBlock]::new()
     $status.Text = $model.Value
     $status.Foreground = Get-DebloatHighToneBrush $model.Tone
     $status.FontWeight = 'Bold'
@@ -1039,7 +1047,7 @@ function New-DebloatHighItemRow {
     $status.VerticalAlignment = 'Center'
     [System.Windows.Controls.Grid]::SetColumn($status, 4)
 
-    $desc = New-Object System.Windows.Controls.TextBlock
+    $desc = [System.Windows.Controls.TextBlock]::new()
     $desc.Text = $t.Description
     $desc.TextWrapping = 'Wrap'
     $desc.Foreground = Get-DebloatHighBrush $c.Dim
@@ -1051,7 +1059,7 @@ function New-DebloatHighItemRow {
 
     foreach ($e in $check, $name, $dots, $risk, $status, $desc) { [void]$grid.Children.Add($e) }
     if ($t.Warning) {
-        $warn = New-Object System.Windows.Controls.TextBlock
+        $warn = [System.Windows.Controls.TextBlock]::new()
         $warn.TextWrapping = 'Wrap'
         $warn.FontSize = 12
         $warn.Margin = '0,2,0,0'
@@ -1219,21 +1227,21 @@ function Initialize-DebloatHighBackdrop {
 
     # ---- nebula: big soft glows that drift and breathe slowly
     $blobs = @(
-        @(0.16, 0.22, 1150, $c.Text, 0.20, 26, 31),
-        @(0.86, 0.70, 1200, $c.Text, 0.16, 34, 23),
-        @(0.42, 0.95, 950, $c.Brand, 0.20, 29, 37),
-        @(0.70, 0.12, 700, $c.Hot, 0.08, 21, 27))
+        @(0.16, 0.22, 1150, $c.Text, 0.32, 26, 31),
+        @(0.86, 0.70, 1200, $c.Text, 0.28, 34, 23),
+        @(0.42, 0.95, 950, $c.Brand, 0.34, 29, 37),
+        @(0.70, 0.12, 700, $c.Hot, 0.12, 21, 27))
     $script:GuiHigh.Nebula = @()
     foreach ($b in $blobs) {
-        $e = New-Object System.Windows.Shapes.Ellipse
+        $e = [System.Windows.Shapes.Ellipse]::new()
         $e.Width = $b[2]; $e.Height = $b[2] * 0.8
-        $g = New-Object System.Windows.Media.RadialGradientBrush
+        $g = [System.Windows.Media.RadialGradientBrush]::new()
         $g.GradientStops.Add((New-Object System.Windows.Media.GradientStop ((Get-DebloatHighBrush $b[3] $b[4]).Color), 0))
         $g.GradientStops.Add((New-Object System.Windows.Media.GradientStop ((Get-DebloatHighBrush $b[3] ($b[4] * 0.35)).Color), 0.55))
         $g.GradientStops.Add((New-Object System.Windows.Media.GradientStop ((Get-DebloatHighBrush $b[3] 0).Color), 1))
         $g.Freeze()
         $e.Fill = $g
-        $tt = New-Object System.Windows.Media.TranslateTransform
+        $tt = [System.Windows.Media.TranslateTransform]::new()
         $e.RenderTransform = $tt
         $e.CacheMode = New-Object System.Windows.Media.BitmapCache 0.5
         [void]$bd.Children.Add($e)
@@ -1244,20 +1252,33 @@ function Initialize-DebloatHighBackdrop {
     }
 
     # ---- far rings and the cross hair around the dial (moved with the dial)
-    $far = New-Object System.Windows.Controls.Canvas
+    $far = [System.Windows.Controls.Canvas]::new()
     $script:GuiHigh.Far = $far
-    [void]$bd.Children.Add($far)
+    # Still shapes are kept as ready pictures (BitmapCache): WPF works out every ring and dash on the
+    # CPU again for each frame otherwise. The clip keeps that picture at window size (the rings are huge).
+    $farClip = [System.Windows.Controls.Canvas]::new()
+    $farClip.ClipToBounds = $true
+    [void]$farClip.Children.Add($far)
+    $script:GuiHigh.FarClip = $farClip
+    $farCache = [System.Windows.Controls.Canvas]::new()
+    $farCache.CacheMode = [System.Windows.Media.BitmapCache]::new()
+    [void]$farCache.Children.Add($farClip)
+    [void]$bd.Children.Add($farCache)
 
     # ---- drifting block glyphs: two layers, each a tile drawn twice so it loops without a seam
     $glyphs = @(0x2591, 0x2592, 0x2593, 0x2588, 0x2580, 0x2584, 0x258C, 0x2590, 0x25A0, 0x25AA, 0x00B7) | ForEach-Object { [string][char]$_ }
     $glyphs += '0', '1', 'F', '7', 'A', 'X'
-    $layers = @(@{ Count = 46; Sizes = @(14, 18); Seconds = 140; Alpha = 0.22 }, @{ Count = 26; Sizes = @(18, 24); Seconds = 85; Alpha = 0.30 })
+    $layers = @(@{ Count = 46; Sizes = @(14, 18); Seconds = 140; Alpha = 0.42 }, @{ Count = 26; Sizes = @(18, 24); Seconds = 85; Alpha = 0.55 })
     $flicker = 0
     foreach ($l in $layers) {
-        $layer = New-Object System.Windows.Controls.Canvas
+        $layer = [System.Windows.Controls.Canvas]::new()
         $layer.Width = $sw; $layer.Height = $sh * 2
-        $lt = New-Object System.Windows.Media.TranslateTransform
+        $lt = [System.Windows.Media.TranslateTransform]::new()
         $layer.RenderTransform = $lt
+        $layer.CacheMode = [System.Windows.Media.BitmapCache]::new()
+        # the few flickering ones drift along in their own layer, so the picture above stays valid
+        $live = [System.Windows.Controls.Canvas]::new()
+        $live.RenderTransform = $lt
         for ($i = 0; $i -lt $l.Count; $i++) {
             $x = $rnd.NextDouble() * $sw
             $y = $rnd.NextDouble() * $sh
@@ -1266,60 +1287,64 @@ function Initialize-DebloatHighBackdrop {
             $alpha = $l.Alpha * (0.45 + $rnd.NextDouble() * 0.55)
             $col = $c.Text; if ($rnd.NextDouble() -lt 0.12) { $col = $c.Hot }
             foreach ($copy in 0, 1) {
-                $tb = New-Object System.Windows.Controls.TextBlock
+                $tb = [System.Windows.Controls.TextBlock]::new()
                 $tb.Text = $ch
                 $tb.FontSize = $size
                 $tb.Foreground = Get-DebloatHighBrush $col $alpha
                 [System.Windows.Controls.Canvas]::SetLeft($tb, $x)
                 [System.Windows.Controls.Canvas]::SetTop($tb, $y + $copy * $sh)
-                [void]$layer.Children.Add($tb)
+                $parent = $layer
                 if ($flicker -lt 4 -and $copy -eq 0 -and $rnd.NextDouble() -lt 0.2) {
                     $flicker++
+                    $parent = $live
                     Add-DebloatHighAnimation $tb $op 1.0 0.15 (1.6 + $rnd.NextDouble() * 3.4) $true
                 }
+                [void]$parent.Children.Add($tb)
             }
         }
         [void]$bd.Children.Add($layer)
+        [void]$bd.Children.Add($live)
         Add-DebloatHighAnimation $lt $ty 0 (-$sh) $l.Seconds $false
     }
 
     # ---- the radar dial (static parts, the sweep, the blips); placed under the radar port
-    $dial = New-Object System.Windows.Controls.Canvas
+    $dial = [System.Windows.Controls.Canvas]::new()
     $script:GuiHigh.DialCanvas = $dial
-    $static = New-Object System.Windows.Controls.Canvas
+    $static = [System.Windows.Controls.Canvas]::new()
+    $static.CacheMode = [System.Windows.Media.BitmapCache]::new()
     $script:GuiHigh.DialStatic = $static
     [void]$dial.Children.Add($static)
-    $sweep = New-Object System.Windows.Controls.Canvas
-    $rot = New-Object System.Windows.Media.RotateTransform
+    $sweep = [System.Windows.Controls.Canvas]::new()
+    $rot = [System.Windows.Media.RotateTransform]::new()
     $sweep.RenderTransform = $rot
-    $sweep.CacheMode = New-Object System.Windows.Media.BitmapCache
+    $sweep.CacheMode = [System.Windows.Media.BitmapCache]::new()
     $script:GuiHigh.Sweep = $sweep
     $script:GuiHigh.SweepRotate = $rot
     [void]$dial.Children.Add($sweep)
-    $blipLayer = New-Object System.Windows.Controls.Canvas
+    $blipLayer = [System.Windows.Controls.Canvas]::new()
+    $blipLayer.CacheMode = [System.Windows.Media.BitmapCache]::new()   # redrawn only when a state or tick changes
     $script:GuiHigh.BlipLayer = $blipLayer
     [void]$dial.Children.Add($blipLayer)
     [void]$bd.Children.Add($dial)
     Add-DebloatHighAnimation $rot ([System.Windows.Media.RotateTransform]::AngleProperty) 0 360 12 $false
-    $script:GuiHigh.Specs[$script:GuiHigh.Specs.Count - 1].Master = $true
 
     foreach ($b in Get-DebloatHighBlipLayout -Tweaks @(Get-DebloatTweaks) -Categories $script:DebloatCategories) {
-        $e = New-Object System.Windows.Shapes.Ellipse
+        $e = [System.Windows.Shapes.Ellipse]::new()
         [void]$blipLayer.Children.Add($e)
         $script:GuiHigh.Blips[$b.Id] = @{ Shape = $e; Ring = $b.Ring; Degrees = $b.Degrees }
     }
 
     # ---- CRT roll band
-    $band = New-Object System.Windows.Shapes.Rectangle
+    $band = [System.Windows.Shapes.Rectangle]::new()
     $band.Width = $sw; $band.Height = 180
-    $lg = New-Object System.Windows.Media.LinearGradientBrush
+    $lg = [System.Windows.Media.LinearGradientBrush]::new()
     $lg.StartPoint = '0,0'; $lg.EndPoint = '0,1'
     $lg.GradientStops.Add((New-Object System.Windows.Media.GradientStop ((Get-DebloatHighBrush $c.Text 0).Color), 0))
     $lg.GradientStops.Add((New-Object System.Windows.Media.GradientStop ((Get-DebloatHighBrush $c.Text 0.045).Color), 0.5))
     $lg.GradientStops.Add((New-Object System.Windows.Media.GradientStop ((Get-DebloatHighBrush $c.Text 0).Color), 1))
     $lg.Freeze()
     $band.Fill = $lg
-    $bt = New-Object System.Windows.Media.TranslateTransform
+    $bt = [System.Windows.Media.TranslateTransform]::new()
     $bt.Y = -200
     $band.RenderTransform = $bt
     [void]$ui.Overlay.Children.Add($band)
@@ -1345,6 +1370,7 @@ function Update-DebloatHighDialPlace {
     $box = $R + 26
     [System.Windows.Controls.Canvas]::SetLeft($dial, $cx - $box)
     [System.Windows.Controls.Canvas]::SetTop($dial, $cy - $box)
+    $script:GuiHigh.FarClip.Width = $ui.Root.ActualWidth; $script:GuiHigh.FarClip.Height = $ui.Root.ActualHeight
     [System.Windows.Controls.Canvas]::SetLeft($script:GuiHigh.Far, $cx)
     [System.Windows.Controls.Canvas]::SetTop($script:GuiHigh.Far, $cy)
     foreach ($n in $script:GuiHigh.Nebula) {
@@ -1356,7 +1382,7 @@ function Update-DebloatHighDialPlace {
 
 function New-DebloatHighLine {
     param([double]$X1, [double]$Y1, [double]$X2, [double]$Y2, $Brush, [double]$Thickness = 1)
-    $l = New-Object System.Windows.Shapes.Line
+    $l = [System.Windows.Shapes.Line]::new()
     $l.X1 = $X1; $l.Y1 = $Y1; $l.X2 = $X2; $l.Y2 = $Y2
     $l.Stroke = $Brush; $l.StrokeThickness = $Thickness
     return $l
@@ -1364,7 +1390,7 @@ function New-DebloatHighLine {
 
 function New-DebloatHighRing {
     param([double]$Cx, [double]$Cy, [double]$Radius, $Brush, [double]$Thickness = 1, [string]$Dash = '')
-    $e = New-Object System.Windows.Shapes.Ellipse
+    $e = [System.Windows.Shapes.Ellipse]::new()
     $e.Width = 2 * $Radius; $e.Height = 2 * $Radius
     $e.Stroke = $Brush; $e.StrokeThickness = $Thickness
     if ($Dash) { $e.StrokeDashArray = [System.Windows.Media.DoubleCollection]::Parse($Dash) }
@@ -1400,7 +1426,7 @@ function Build-DebloatHighDial {
     # static dial
     $s = $script:GuiHigh.DialStatic
     $s.Children.Clear()
-    $disc = New-Object System.Windows.Shapes.Ellipse
+    $disc = [System.Windows.Shapes.Ellipse]::new()
     $disc.Width = 2 * ($R + 8); $disc.Height = 2 * ($R + 8)
     $disc.Fill = Get-DebloatHighBrush $c.Bg 0.55
     [System.Windows.Controls.Canvas]::SetLeft($disc, $cx - $R - 8)
@@ -1426,13 +1452,13 @@ function Build-DebloatHighDial {
     # ring names in the gap at the top: the inner and the outer ring
     foreach ($pair in @(@(0, 'UPD'), @(($rings - 1), 'APPS'))) {
         $rr = Get-DebloatHighRingRadius -Ring $pair[0] -Rings $rings -Radius $R
-        $tb = New-Object System.Windows.Controls.TextBlock
+        $tb = [System.Windows.Controls.TextBlock]::new()
         $tb.Text = $pair[1]; $tb.FontSize = 10; $tb.Foreground = Get-DebloatHighBrush $c.Text 0.85
         [System.Windows.Controls.Canvas]::SetLeft($tb, $cx - 4 * $pair[1].Length + 1)
         [System.Windows.Controls.Canvas]::SetTop($tb, $cy - $rr - 7)
         [void]$s.Children.Add($tb)
     }
-    $dot = New-Object System.Windows.Shapes.Ellipse
+    $dot = [System.Windows.Shapes.Ellipse]::new()
     $dot.Width = 6; $dot.Height = 6; $dot.Fill = Get-DebloatHighBrush $c.Hot
     [System.Windows.Controls.Canvas]::SetLeft($dot, $cx - 3); [System.Windows.Controls.Canvas]::SetTop($dot, $cy - 3)
     [void]$s.Children.Add($dot)
@@ -1449,14 +1475,14 @@ function Build-DebloatHighDial {
     $rad = $R + 8
     foreach ($sl in $slices) {
         $alpha = Get-DebloatHighWedgeAlpha -S ((($sl[0] + $sl[1]) / 2) / 80.0)
-        $g = New-Object System.Windows.Media.StreamGeometry
+        $g = [System.Windows.Media.StreamGeometry]::new()
         $ctx = $g.Open()
         $ctx.BeginFigure((New-Object System.Windows.Point $cx, $cy), $true, $true)
         $ctx.LineTo((Get-DebloatHighPolar $cx $cy (-$sl[1] - 0.15) $rad), $true, $false)
         $ctx.ArcTo((Get-DebloatHighPolar $cx $cy (-$sl[0]) $rad), (New-Object System.Windows.Size $rad, $rad), 0, $false, [System.Windows.Media.SweepDirection]::Clockwise, $true, $false)
         $ctx.Close()
         $g.Freeze()
-        $path = New-Object System.Windows.Shapes.Path
+        $path = [System.Windows.Shapes.Path]::new()
         $path.Data = $g
         $path.Fill = Get-DebloatHighBrush $c.Text $alpha
         [void]$sw.Children.Add($path)
@@ -1508,11 +1534,12 @@ function Stop-DebloatHighMotion {
     if (-not $script:GuiHigh) { return }
     foreach ($k in $script:GuiHigh.Clocks) {
         $now = $k.Target.GetValue($k.Property)            # keep the picture where it is
-        $k.Clock.Controller.Remove()                      # a detached clock would keep ticking
         $k.Target.ApplyAnimationClock($k.Property, $null)
         $k.Target.SetValue($k.Property, $now)
     }
     $script:GuiHigh.Clocks.Clear()
+    if ($script:GuiHigh.RootClock) { $script:GuiHigh.RootClock.Controller.Remove() }   # a detached clock would keep ticking
+    $script:GuiHigh.RootClock = $null
     $script:GuiHigh.Fps = 0
 }
 
@@ -1524,38 +1551,39 @@ function Update-DebloatHighMotion {
     $plan = Get-DebloatHighMotionPlan -Motion $g.Motion -Minimized $minimized
     $script:Gui.Ui.MotionButton.Content = 'MOTION: ' + (Get-DebloatHighMotionLabel $g.Motion)
 
-    # Simulated time, so the picture continues where it stopped. The sweep clock knows best
-    # how far the animation really got (it starts with the first frame, not when it is made).
-    $master = @($g.Clocks | Where-Object { $_.Master }) | Select-Object -First 1
-    if ($master -and $null -ne $master.Clock.CurrentTime -and $null -ne $master.Clock.CurrentIteration) {
-        $g.Sim = ($master.Clock.CurrentIteration - 1) * $master.Seconds + $master.Clock.CurrentTime.TotalSeconds
-    }
+    # Simulated time, so the picture continues where it stopped.
+    if ($g.RootClock -and $null -ne $g.RootClock.CurrentTime) { $g.Sim = $g.RootClock.CurrentTime.TotalSeconds }
 
     if (-not $plan.Run) {
         # Remove the clocks (a paused clock still wakes WPF every frame). The simulated
         # time is kept, so the picture continues from the same moment later.
         Stop-DebloatHighMotion
-        $g.Speed = 0.0
         return
     }
-    if ($g.Fps -ne $plan.Fps -or $g.Clocks.Count -eq 0) {
-        Stop-DebloatHighMotion
-        foreach ($s in $g.Specs) {
-            $a = New-Object System.Windows.Media.Animation.DoubleAnimation
-            $a.From = $s.From; $a.To = $s.To
-            $a.Duration = New-Object System.Windows.Duration ([TimeSpan]::FromSeconds($s.Seconds))
-            $a.AutoReverse = $s.Reverse
-            $a.RepeatBehavior = [System.Windows.Media.Animation.RepeatBehavior]::Forever
-            [System.Windows.Media.Animation.Timeline]::SetDesiredFrameRate($a, $plan.Fps)
-            $clock = $a.CreateClock()
-            $s.Target.ApplyAnimationClock($s.Property, $clock)
-            $clock.Controller.Seek([TimeSpan]::FromSeconds($g.Sim), [System.Windows.Media.Animation.TimeSeekOrigin]::BeginTime)
-            $clock.Controller.SpeedRatio = $plan.Speed
-            $g.Clocks.Add(@{ Clock = $clock; Target = $s.Target; Property = $s.Property; Master = [bool]$s.Master; Seconds = $s.Seconds })
-        }
-        $g.Fps = $plan.Fps
-    } else {
-        foreach ($k in $g.Clocks) { $k.Clock.Controller.SpeedRatio = $plan.Speed; $k.Clock.Controller.Resume() }
+    if ($g.Fps -eq $plan.Fps -and $g.RootClock) { return }
+
+    # One parent clock for everything. Separate clocks each keep their own frame rhythm, so together
+    # they redraw the window on almost every screen refresh, whatever frame rate is asked for.
+    Stop-DebloatHighMotion
+    $group = [System.Windows.Media.Animation.ParallelTimeline]::new()
+    $group.Duration = [System.Windows.Duration]::Forever
+    [System.Windows.Media.Animation.Timeline]::SetDesiredFrameRate($group, $plan.Fps)
+    foreach ($s in $g.Specs) {
+        $a = [System.Windows.Media.Animation.DoubleAnimation]::new()
+        $a.From = $s.From; $a.To = $s.To
+        $a.Duration = New-Object System.Windows.Duration ([TimeSpan]::FromSeconds($s.Seconds))
+        $a.AutoReverse = $s.Reverse
+        $a.RepeatBehavior = [System.Windows.Media.Animation.RepeatBehavior]::Forever
+        $group.Children.Add($a)
     }
-    $g.Speed = $plan.Speed
+    $root = $group.CreateClock()
+    for ($i = 0; $i -lt $g.Specs.Count; $i++) {
+        $s = $g.Specs[$i]
+        $s.Target.ApplyAnimationClock($s.Property, $root.Children[$i])
+        $g.Clocks.Add(@{ Target = $s.Target; Property = $s.Property })
+    }
+    $root.Controller.SpeedRatio = $plan.Speed
+    $root.Controller.Seek([TimeSpan]::FromSeconds($g.Sim), [System.Windows.Media.Animation.TimeSeekOrigin]::BeginTime)
+    $g.RootClock = $root
+    $g.Fps = $plan.Fps
 }

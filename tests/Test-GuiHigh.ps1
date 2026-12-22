@@ -51,7 +51,7 @@ Check ($s.Selected -eq 2 -and $s.SelectedAdvanced -eq 1) 'stats count selected a
 $m = New-DebloatHighMotion
 Check ($m.Mode -eq 'LIVE' -and (Get-DebloatHighMotionLabel $m) -eq 'LIVE') 'motion starts LIVE'
 $plan = Get-DebloatHighMotionPlan -Motion $m
-Check ($plan.Run -and $plan.Speed -eq 1.0 -and $plan.Fps -eq 30) 'LIVE runs at full speed, 30 fps'
+Check ($plan.Run -and $plan.Speed -eq 1.0 -and $plan.Fps -eq 24) 'LIVE runs at full speed, 24 fps'
 $null = Step-DebloatHighMotion $m
 $plan = Get-DebloatHighMotionPlan -Motion $m
 Check ($m.Mode -eq 'CALM' -and $plan.Run -and $plan.Speed -eq 0.5 -and $plan.Fps -eq 15) 'tap: CALM runs at half speed, 15 fps'
@@ -139,6 +139,12 @@ $missing = @($script:DebloatHighNames | Where-Object { -not $win.FindName($_) })
 Check ($missing.Count -eq 0) "every named element exists ($($missing -join ', '))"
 $xamlText = $src.Substring($src.IndexOf('[xml]$xaml'), $src.IndexOf('"@', $src.IndexOf('[xml]$xaml')) - $src.IndexOf('[xml]$xaml'))
 Check (-not ($xamlText.Substring(12) -match '[\$`]')) 'XAML has no dollar sign or backtick'
+
+# ---- faint brushes stay faint (a whole-number Min/Max once rounded them to invisible) ----------------
+$script:GuiHigh = $null
+Check ((Get-DebloatHighBrush '#48C996' 0.2).Color.A -eq 51) 'brush: alpha 0.2 is drawn, not rounded to 0'
+Check ((Get-DebloatHighBrush '#48C996' 0.6).Color.A -eq 153) 'brush: alpha 0.6 is not rounded to 1'
+Check ((Get-DebloatHighBrush '#48C996').Color.A -eq 255) 'brush: solid by default'
 
 Write-Host ''
 if ($fail) { Write-Host "$fail test(s) failed" -ForegroundColor Red; exit 1 }

@@ -29,7 +29,7 @@ function Save-HighShot {
 }
 
 $script:ShotStep = 0
-Show-DebloatGuiHigh -Sources $sources -Preview -OnReady {
+Show-DebloatGuiHigh -Sources $sources -Preview -Motion LIVE -OnReady {
     param($win)
     $win.Width = 1280; $win.Height = 880
     $t = New-Object System.Windows.Threading.DispatcherTimer
