@@ -1,14 +1,15 @@
 <#
 .SYNOPSIS
-    Windows Debloat HIGH - the same tool as Windows-Debloat.ps1, in the "Radar Room" window.
+    Windows Debloat HIGH - the same tool as Windows-Debloat.ps1, in a window with a living picture.
 
 .DESCRIPTION
     Same items, same engine, same safety as the Light window:
     nothing is selected at the start, nothing changes until you press Apply,
     a restore point is made first, and every change can be undone.
-    Only the window looks different (dark radar screen with a moving background).
+    Only the window looks different: a pufferfish made of letters shows how bloated
+    this Windows is. It gets slim when you clean.
 
-    Run it from the extracted ZIP: it loads the files in the src folder next to it.
+    Run it from the extracted ZIP: it loads the files in the src and high folders next to it.
     For the command line (-List, -Preset, -Apply ...) use Windows-Debloat.ps1.
 
 .PARAMETER Preview
@@ -16,7 +17,7 @@
     Undo off, and changes nothing on this PC.
 
 .PARAMETER Motion
-    LIVE, CALM or OFF: how the background moves at the start. The MOTION button
+    LIVE, CALM or OFF: how the picture moves at the start. The MOTION button
     in the window changes it too.
 
 .EXAMPLE
@@ -29,7 +30,7 @@
 
 .EXAMPLE
     .\Windows-Debloat-HIGH.ps1 -Motion OFF
-    Opens the HIGH window with a still background.
+    Opens the HIGH window with a still picture.
 #>
 [CmdletBinding()]
 param(
@@ -81,4 +82,15 @@ if (-not $Preview -and -not (Test-DebloatAdmin)) {
     return
 }
 
-Show-DebloatGuiHigh -Sources $DebloatSources -Preview:$Preview -Motion $Motion
+# ---- the look and the living picture (WPF must be loaded first) ----
+$highDir = Join-Path $PSScriptRoot 'high'
+foreach ($f in 'Picture.ps1', 'Look.ps1') {
+    if (-not (Test-Path -LiteralPath (Join-Path $highDir $f))) {
+        Write-Host "Missing high\$f. Extract the whole ZIP, then run this again." -ForegroundColor Red
+        return
+    }
+}
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+foreach ($f in 'Picture.ps1', 'Look.ps1') { . (Join-Path $highDir $f) }
+
+Show-DebloatGuiHigh -Sources $DebloatSources -Folder $highDir -Preview:$Preview -Motion $Motion

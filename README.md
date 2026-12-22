@@ -59,8 +59,25 @@ Before running it, you can open that link in your browser and read the whole scr
 
 The ZIP has two windows. Both run the **same tool**: the same items, the same engine, the same safety (nothing picked at the start, nothing changes until you press Apply, a restore point first, undo for everything).
 
+![Windows Debloat HIGH: a pufferfish made of letters shows how bloated Windows is](docs/screenshots/debloat-high-bloated.png)
+
 | | Light | HIGH |
 |---|---|---|
+| Start it with | `Run-Debloat.bat` | `Run-Debloat-HIGH.bat` |
+| Look | Plain dark window | A living picture: a pufferfish made only of letters. The more bloat, the rounder it is. Pick items and it shows how your Windows will look. Red means Windows Update is fully blocked |
+| Command line (`-List`, `-Apply` ...) | Yes | No, use `Windows-Debloat.ps1` |
+| One-command install (`irm ... \| iex`) | Yes | No, ZIP only |
+
+HIGH notes:
+
+- **Just want to look?** `Run-Debloat-HIGH.bat -Preview` opens HIGH without administrator rights, with made-up item states and Apply / Undo turned off. It changes nothing.
+- The *Gaming* box holds the same few Gaming items as Light (Game Bar recording, Xbox services). HIGH is not a game booster. FPS tweaks stay in [Game Booster](https://github.com/XJIV/Game-Booster).
+
+The picture is drawn by your graphics card with two small shader files in the `high` folder. You can read them: `scene.hlsl` and `letters.hlsl`. The `.cso` files are the same two files, compiled with `tools/build_shaders.py`. They can only draw. The fonts (VT323 and IBM Plex Mono) come with their own free licences in `high/fonts`.
+
+**MOTION** (top right) switches the picture: **LIVE**, **CALM** (half speed) or **OFF**. It stops when the window is minimized, and goes to sleep 20 seconds after you switch to another program or a game. If Windows animations are turned off, it starts paused. On the author's laptop it uses about 10-15 % of one processor core and 10-15 % of the built-in graphics while the window is in front, and almost nothing when it sleeps. Without a graphics card (some remote desktops and virtual machines) the window works without the picture. You can also start it with `Run-Debloat-HIGH.bat -Motion OFF`.
+
+---|---|---|
 | Start it with | `Run-Debloat.bat` | `Run-Debloat-HIGH.bat` |
 | Look | Plain dark window | "Radar Room": near-black screen, green phosphor text, a radar with one blip per item, a slowly moving background |
 | Command line (`-List`, `-Apply` ...) | Yes | No, use `Windows-Debloat.ps1` |
@@ -134,10 +151,10 @@ This is a plain-text PowerShell script, not a packed .exe, so most antivirus pro
 Get-FileHash .\Windows-Debloat.ps1 -Algorithm SHA256
 ```
 
-**HIGH** is plain text too: `Windows-Debloat-HIGH.ps1`, `Run-Debloat-HIGH.bat` and the files in `src\`. It doesn't download anything, doesn't use encoded or hidden commands, doesn't touch Microsoft Defender settings, and the `.bat` only starts `powershell -NoProfile -ExecutionPolicy Bypass -File` on the local script. It still changes system settings when you press Apply, so a scanner can still flag it. `SHA256.txt` lists the hash of every HIGH file as well, so you can check them the same way:
+**HIGH** is plain text too: `Windows-Debloat-HIGH.ps1`, `Run-Debloat-HIGH.bat` and the scripts in `src\` and `high\`. It doesn't download anything, doesn't use encoded or hidden commands, doesn't touch Microsoft Defender settings, and the `.bat` only starts `powershell -NoProfile -ExecutionPolicy Bypass -File` on the local script. It still changes system settings when you press Apply, so a scanner can still flag it. `SHA256.txt` lists the hash of every HIGH file as well, so you can check them the same way:
 
 ```powershell
-Get-FileHash .\Windows-Debloat-HIGH.ps1, .\Run-Debloat-HIGH.bat, .\src\*.ps1 -Algorithm SHA256
+Get-FileHash .\Windows-Debloat-HIGH.ps1, .\Run-Debloat-HIGH.bat, .\src\*.ps1, .\high\*.* -Algorithm SHA256
 ```
 
 If your antivirus flags a file, you can send it to Microsoft for a check at the Microsoft Security Intelligence "Submit a file" page.
@@ -153,6 +170,8 @@ src/Engine.ps1            check / apply / undo / backup logic
 src/Tweaks.ps1            every item, as data (start here to add or change items)
 src/Gui.ps1               the Light window (WPF)
 src/GuiHigh.ps1           the HIGH window (WPF); reuses the helpers in Gui.ps1
+high/                     the look and the living picture of the HIGH window
+tools/build_shaders.py    compiles high/*.hlsl to high/*.cso
 tests/                    definition, engine and HIGH window tests (safe to run)
 build.ps1                 makes dist/Windows-Debloat.ps1, the single file for releases
 ```
@@ -166,8 +185,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Definitions.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-Engine.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\Test-GuiHigh.ps1
 ```
-
-`tests\Render-HighScreenshots.ps1` opens HIGH in preview mode and saves pictures of it to `docs\screenshots\` (it needs a normal desktop session).
 
 ### Making a release
 
