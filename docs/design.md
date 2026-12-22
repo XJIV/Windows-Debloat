@@ -113,3 +113,19 @@ and rebuilt so strangers can download it from GitHub and trust it.
 - Store IDs for reinstalling are best-effort and should be verified on a test
   machine before release.
 - License: MIT (common for tools like this; easy to change).
+
+## HIGH window (added 2026-12)
+
+A second window, `src/GuiHigh.ps1`, started by `Windows-Debloat-HIGH.ps1` /
+`Run-Debloat-HIGH.bat`. Same engine, same tweak list, same safety: it reuses
+the Light window's helpers in `Gui.ps1` for the confirmations, the background
+job, presets, search and save/load. Only the look differs ("Radar Room": black,
+mint phosphor, BIOS double frames, a radar with one blip per item, a slowly
+moving background).
+
+- Motion: WPF animation clocks, no PowerShell per frame. LIVE / CALM / OFF.
+  The clocks are removed while minimized or OFF (a paused clock still costs CPU).
+  Starts paused when Windows animations are off, CALM without a GPU.
+- `-Preview`: made-up states, Apply and Undo off, no admin. Used for tests and
+  screenshots (`tests/Render-HighScreenshots.ps1`).
+- ZIP only: HIGH is not in the single-file `irm ... | iex` build.
